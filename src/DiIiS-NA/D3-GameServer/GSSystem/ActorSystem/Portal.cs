@@ -1323,16 +1323,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					}
 
 					if (World.worldData.DynamicWorld)
-						if (scene.TileType == 300)
+					{
+						if (scene.TileType == (int)DiIiS_NA.Core.MPQ.FileFormats.TileTypes.Exit)
+						{
 							if (World.NextLocation.WorldSNO != (int)WorldSno.__NONE)
 								Destination = World.NextLocation;
 							else if (World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
 								Destination = World.PrevLocation;
-							else
-							{
-								if (World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
-									Destination = World.PrevLocation;
-							}
+						}
+						else if (scene.TileType == (int)DiIiS_NA.Core.MPQ.FileFormats.TileTypes.Entrance)
+						{
+							if (World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
+								Destination = World.PrevLocation;
+							else if (World.NextLocation.WorldSNO != (int)WorldSno.__NONE)
+								Destination = World.NextLocation;
+						}
+					}
 				}
 			}
 
@@ -1409,8 +1415,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (!door.isOpened)
 						return;
 			//return;
-			if (Destination.WorldSNO != (int)WorldSno.__NONE)
-				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
 			if (World.IsPvP)
 				Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
 			var world = World.Game.GetWorld((WorldSno)Destination.WorldSNO);
@@ -1478,12 +1482,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			var startingPoint = world.GetStartingPointById(Destination.StartingPointActorTag);
 			if (startingPoint == null)
 				startingPoint = GetSmartStartingPoint(world);
+			if (startingPoint == null)
+				startingPoint = world.StartingPoints.FirstOrDefault();
 			if (startingPoint != null)
 			{
 				if (SNO == ActorSno._a2dun_zolt_portal_timedevent) //a2 timed event
 				{
 					if (!World.Game.QuestManager.SideQuests[120396].Completed)
 						player.ShowConfirmation(DynamicID(player), (() => {
+							if (Destination.WorldSNO != (int)WorldSno.__NONE)
+								player.InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
 							player.ChangeWorld(world, startingPoint);
 						}));
 				}
@@ -1492,7 +1500,31 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (world == World)
 						player.Teleport(startingPoint.Position);
 					else
+					{
+						if (Destination.WorldSNO != (int)WorldSno.__NONE)
+							player.InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
+
+						// Remember where we came from, so the destination's return portals can get back here.
+						if (world.worldData.DynamicWorld && !world.SNO.IsDungeon() &&
+							(world.PrevLocation.WorldSNO == (int)WorldSno.__NONE || world.PrevLocation.WorldSNO == (int)world.SNO))
+						{
+							int srcLevelArea = -1;
+							if (player.CurrentScene != null)
+								srcLevelArea = player.CurrentScene.Specification.SNOLevelAreas.LastOrDefault(x => x != -1);
+							int srcStartPoint = -1;
+							var nearStart = player.GetActorsInRange<StartingPoint>(20f).OfType<StartingPoint>().FirstOrDefault();
+							if (nearStart != null)
+								srcStartPoint = nearStart.TargetId;
+							world.PrevLocation = new ResolvedPortalDestination
+							{
+								WorldSNO = (int)World.SNO,
+								DestLevelAreaSNO = srcLevelArea,
+								StartingPointActorTag = srcStartPoint
+							};
+						}
+
 						player.ChangeWorld(world, startingPoint);
+					}
 				}
 
 				if (World.Game.QuestProgress.QuestTriggers.ContainsKey(Destination.DestLevelAreaSNO)) //EnterLevelArea

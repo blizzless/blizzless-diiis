@@ -2148,8 +2148,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				timer.Start();*/
                 //Task.Delay(1000).ContinueWith(t => { if (!this.WorldGenerator.Actions.Contains(action)) loaded = true; }).Wait();
                 //}
-                world = WorldGenerator.Generate(worldSno);
-                if (world == null) Logger.Warn("Failed to generate world with sno: {0}", worldSno);
+                try
+                {
+                    world = WorldGenerator.Generate(worldSno);
+                    if (world == null) Logger.Warn("Failed to generate world with sno: {0}", worldSno);
+                }
+                catch (Exception e)
+                {
+                    // Generation can throw after the (partial) world was registered; drop it so a retry regenerates.
+                    Logger.WarnException(e, "World generation failed for {0}; removing partial world.", worldSno);
+                    _worlds.TryRemove(worldSno, out _);
+                    world = null;
+                }
             }
 
             _worlds.TryGetValue(worldSno, out world);

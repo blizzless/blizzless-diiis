@@ -2128,7 +2128,25 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				tilesWithRightTypeAndDirection = (from pair in tiles where (pair.Value.TileType == (int)tileType && pair.Value.ExitDirectionBits == exitDirectionBits) select pair.Value).ToList<TileInfo>();
 			if (tilesWithRightTypeAndDirection.Any())
 				return RandomHelper.RandomItem(tilesWithRightTypeAndDirection, entry => entry.Probability);
-			
+
+			// Fallback 1: any tile of the requested type that shares at least one exit direction.
+			Logger.Warn("No exact tile for template! Type: {0}, Direction: {1}; trying direction overlap.", tileType, exitDirectionBits);
+			if (tileType == TileTypes.Normal)
+				tilesWithRightTypeAndDirection = (from pair in tiles where (pair.Value.TileType is 100 or 101 or 102 && (pair.Value.ExitDirectionBits & exitDirectionBits) > 0) select pair.Value).ToList<TileInfo>();
+			else
+				tilesWithRightTypeAndDirection = (from pair in tiles where (pair.Value.TileType == (int)tileType && (pair.Value.ExitDirectionBits & exitDirectionBits) > 0) select pair.Value).ToList<TileInfo>();
+			if (tilesWithRightTypeAndDirection.Any())
+				return RandomHelper.RandomItem(tilesWithRightTypeAndDirection, entry => entry.Probability);
+
+			// Fallback 2: any tile of the requested type, regardless of direction.
+			Logger.Warn("No direction-matching tile for template! Type: {0}, Direction: {1}; using any tile of that type.", tileType, exitDirectionBits);
+			if (tileType == TileTypes.Normal)
+				tilesWithRightTypeAndDirection = (from pair in tiles where (pair.Value.TileType is 100 or 101 or 102) select pair.Value).ToList<TileInfo>();
+			else
+				tilesWithRightTypeAndDirection = (from pair in tiles where (pair.Value.TileType == (int)tileType) select pair.Value).ToList<TileInfo>();
+			if (tilesWithRightTypeAndDirection.Any())
+				return RandomHelper.RandomItem(tilesWithRightTypeAndDirection, entry => entry.Probability);
+
 			Logger.Error("Did not find matching tile for template! Type: {0}, Direction: {1}", tileType, exitDirectionBits);
 			return null;
 
