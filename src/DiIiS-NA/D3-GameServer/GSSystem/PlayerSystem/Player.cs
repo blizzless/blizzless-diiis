@@ -2169,13 +2169,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         // does not have to see them over and over...
         var index = ItemGenerator.Tutorials.IndexOf(message.SNOTutorial);
         if (index == -1) return;
+        var neededBytes = (ItemGenerator.Tutorials.Count + 7) / 8;
         var seenTutorials = Toon.GameAccount.DBGameAccount.SeenTutorials;
-        if (seenTutorials.Length <= 34)
-            seenTutorials = new byte[]
-            {
-                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-            };
+        if (seenTutorials == null || seenTutorials.Length < neededBytes)
+        {
+            var grown = new byte[neededBytes];
+            if (seenTutorials != null)
+                Array.Copy(seenTutorials, grown, seenTutorials.Length);
+            seenTutorials = grown;
+        }
         seenTutorials[index / 8] |= (byte)(1 << (index % 8));
 
         lock (Toon.GameAccount.DBGameAccount)

@@ -1509,9 +1509,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 foreach (var monster in wld.Value.Monsters)
                     monster.UpdateStats();
             foreach (var plr in Players.Values)
+            {
                 plr.InGameClient.SendMessage(
                     new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)
                     { Difficulty = (uint)Difficulty });
+                plr.Toon.CurrentDifficulty = Difficulty;
+            }
         }
 
         public void UnlockTeleport(int waypointId)
