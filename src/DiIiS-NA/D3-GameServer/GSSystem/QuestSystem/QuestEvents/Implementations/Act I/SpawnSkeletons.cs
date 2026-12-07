@@ -68,13 +68,46 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			});
 			
 			var spawner = world.GetActorBySNO(ActorSno._trdun_rescuecainskelspawner);
+			var spawnPositions = new List<Vector3D>();
 			while (spawner != null)
 			{
-				var monster = FastRandom.Instance.Chance(50) ? ActorSno._skeletonking_shield_skeleton : ActorSno._skeletonking_skeleton;
-				Logger.Debug($"Spawning monster $[blue]${monster}$[/]$ at position $[green]${spawner.Position}$[/]$");
-				world.SpawnMonster(monster, spawner.Position);
+				spawnPositions.Add(spawner.Position);
 				spawner.Destroy();
 				spawner = world.GetActorBySNO(ActorSno._trdun_rescuecainskelspawner);
+			}
+
+			// The quest step waits for 4 kills of _skeletonking_shield_skeleton, so make
+			// sure at least that many shield skeletons always spawn.
+			int shieldSpawned = 0;
+			Vector3D lastPosition = null;
+			foreach (var position in spawnPositions)
+			{
+				lastPosition = position;
+				ActorSno monster;
+				if (shieldSpawned < 4)
+					monster = ActorSno._skeletonking_shield_skeleton;
+				else
+					monster = FastRandom.Instance.Chance(50) ? ActorSno._skeletonking_shield_skeleton : ActorSno._skeletonking_skeleton;
+
+				Logger.Debug($"Spawning monster $[blue]${monster}$[/]$ at position $[green]${position}$[/]$");
+				world.SpawnMonster(monster, position);
+				if (monster == ActorSno._skeletonking_shield_skeleton)
+					shieldSpawned++;
+			}
+
+			if (lastPosition == null)
+			{
+				var fallback = world.GetActorBySNO(ActorSno._skeletonkinggizmo);
+				if (fallback == null)
+					fallback = world.StartingPoints.FirstOrDefault();
+				if (fallback != null)
+					lastPosition = fallback.Position;
+			}
+
+			while (shieldSpawned < 4 && lastPosition != null)
+			{
+				world.SpawnMonster(ActorSno._skeletonking_shield_skeleton, lastPosition);
+				shieldSpawned++;
 			}
 		}
 

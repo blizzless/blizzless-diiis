@@ -338,13 +338,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trout_adriascellar);
+                        var revealLeah = Game.CurrentQuest == 72095 && Game.CurrentStep == 45;
                         foreach (var lh in world.GetActorsBySNO(ActorSno._leah_adriacellar))
                         {
-                            lh.SetVisible(false);
-                            lh.Hidden = true;
+                            lh.SetVisible(revealLeah);
+                            lh.Hidden = !revealLeah;
+                            if (revealLeah)
+                                foreach (var plr in world.Players.Values)
+                                    lh.Reveal(plr);
                         }
 
-                        if (Game.CurrentQuest == 72095)
+                        if (Game.CurrentQuest == 72095 && !revealLeah)
                             ActiveArrow(world, ActorSno._trout_oldtristram_adriacellar_cauldron);
                     });
                 }
@@ -1191,6 +1195,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         ActorID = gate.DynamicID(plr),
                         CollFlags = 0
                     }, gate);
+                    world.BroadcastIfRevealed(plr => new MessageSystem.Message.Definitions.Animation.SetIdleAnimationMessage
+                    {
+                        ActorID = gate.DynamicID(plr),
+                        AnimationSNO = AnimationSetKeys.Open.ID
+                    }, gate);
 
                 }
             });
@@ -1349,8 +1358,35 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         Logger.Warn($"Could not open Tristam's Field Gate - {gateSno.GetName()} ({(int)gateSno})");
                     }
-                    world.SpawnMonster(ActorSno._graverobber_c_nigel, new Vector3D { X = 1471.473f, Y = 747.4875f, Z = 40.1f });
+
+                    // Spawn the brigand group when the player is in Tristam's Fields so the
+                    // encounter is available even after a relog (the world persists).
+                    Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+                    {
+                        if (Game.CurrentQuest != 72738 || Game.CurrentStep != 92) return;
+                        var w = Game.GetWorld(WorldSno.trout_town);
+                        var camp = new Vector3D { X = 1471.473f, Y = 747.4875f, Z = 40.1f };
+                        var brigands = new[] { ActorSno._graverobber_c_nigel, ActorSno._graverobber_a, ActorSno._graverobber_b, ActorSno._graverobber_d };
+                        for (int i = 0; i < brigands.Length; i++)
+                        {
+                            var pos = new Vector3D { X = camp.X + (i % 2) * 3f, Y = camp.Y + (i / 2) * 3f, Z = camp.Z };
+                            var monster = w.SpawnMonster(brigands[i], pos);
+                            if (monster != null)
+                            {
+                                monster.Attributes[GameAttributes.Quest_Monster] = true;
+                                monster.Attributes.BroadcastChangedIfRevealed();
+                            }
+                            else
+                            {
+                                Logger.Warn($"Brigand spawn failed ({brigands[i].GetName()}) for quest 72738 step 92");
+                            }
+                        }
+                    });
+
                     ListenKill(ActorSno._graverobber_c_nigel, 1, new Advance());
+                    ListenKill(ActorSno._graverobber_a, 1, new Advance());
+                    ListenKill(ActorSno._graverobber_b, 1, new Advance());
+                    ListenKill(ActorSno._graverobber_d, 1, new Advance());
                 }
             });
 
